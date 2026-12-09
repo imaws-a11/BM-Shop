@@ -18,6 +18,9 @@ import {
   X,
   Heart,
   MapPin,
+  Home,
+  Zap,
+  BellRing,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { formatBRL } from '../utils/formatters';
@@ -41,6 +44,7 @@ export const Navbar: React.FC = () => {
     logout,
     favorites,
     monitoredProductIds,
+    orders,
     lastAddedCartItem,
   } = useMarketplace();
 
@@ -75,6 +79,71 @@ export const Navbar: React.FC = () => {
       ? userProfile.avatar
       : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80';
 
+  const activeOrdersCount = orders.filter(
+    (o) => o.status !== 'completed' && o.status !== 'cancelled'
+  ).length;
+
+  const monitoredOrFavCount = favorites.length + monitoredProductIds.length;
+
+  const handleDesktopNav = (
+    view: 'marketplace' | 'coupons' | 'favorites' | 'orders' | 'addresses' | 'profile' | 'seller_center'
+  ) => {
+    setSelectedProduct(null);
+    setCurrentView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const desktopNavItems = [
+    {
+      id: 'marketplace' as const,
+      label: 'Início',
+      icon: Home,
+      isActive: currentView === 'marketplace',
+      badge: 0,
+      badgeColor: 'bg-emerald-600',
+    },
+    {
+      id: 'coupons' as const,
+      label: 'Ofertas',
+      icon: Zap,
+      isActive: currentView === 'coupons',
+      badge: 0,
+      badgeColor: 'bg-blue-600',
+    },
+    {
+      id: 'favorites' as const,
+      label: 'Favoritos',
+      icon: monitoredProductIds.length > 0 ? BellRing : Heart,
+      isActive: currentView === 'favorites',
+      badge: monitoredOrFavCount,
+      badgeColor: 'bg-blue-600',
+    },
+    {
+      id: 'orders' as const,
+      label: 'Pedidos',
+      icon: Package,
+      isActive: currentView === 'orders',
+      badge: activeOrdersCount,
+      badgeColor: 'bg-emerald-600',
+    },
+    {
+      id: 'addresses' as const,
+      label: 'Endereços',
+      icon: MapPin,
+      isActive: currentView === 'addresses',
+      badge: userProfile?.addresses?.length ?? 0,
+      badgeColor: 'bg-slate-600',
+    },
+    {
+      id: 'profile' as const,
+      label: 'Conta',
+      icon: User,
+      isActive: currentView === 'profile',
+      badge: 0,
+      badgeColor: 'bg-emerald-600',
+    },
+  ];
+
   return (
     <header
       id="main-header"
@@ -103,7 +172,7 @@ export const Navbar: React.FC = () => {
       <div className="hidden md:block border-b border-white/15 text-xs text-white/90">
         <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-between gap-4">
           {/* Left Links */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {isAdmin && (
               <button
                 onClick={() => setAdminViewMode('admin_dashboard')}
@@ -114,18 +183,7 @@ export const Navbar: React.FC = () => {
               </button>
             )}
 
-            <button
-              onClick={() => {
-                setCurrentView('seller_center');
-                setSelectedProduct(null);
-              }}
-              className="flex items-center gap-1.5 hover:text-white transition-colors font-medium cursor-pointer"
-            >
-              <Store className="w-3.5 h-3.5" />
-              Central do Lojista
-            </button>
-            <span className="text-white/40">|</span>
-            <div className="flex items-center gap-1 text-white/80">
+            <div className="flex items-center gap-1.5 text-white/85">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
               <span>Garantia BM Shop: Pagamento 100% Protegido em Brumadinho</span>
             </div>
@@ -133,39 +191,6 @@ export const Navbar: React.FC = () => {
 
           {/* Right Links */}
           <div className="flex items-center gap-4">
-            <button
-              onClick={() => {
-                setCurrentView('coupons');
-                setSelectedProduct(null);
-              }}
-              className="flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
-            >
-              <Ticket className="w-3.5 h-3.5 text-blue-300" />
-              Cupons de Desconto
-            </button>
-
-            <button
-              onClick={() => {
-                setCurrentView('favorites');
-                setSelectedProduct(null);
-              }}
-              className="flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
-            >
-              <Heart className="w-3.5 h-3.5 text-rose-300" />
-              Favoritos & Alertas ({favorites.length + monitoredProductIds.length})
-            </button>
-
-            <button
-              onClick={() => {
-                setCurrentView('orders');
-                setSelectedProduct(null);
-              }}
-              className="flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
-            >
-              <Package className="w-3.5 h-3.5" />
-              Meus Pedidos
-            </button>
-
             <div className="flex items-center gap-1 bg-white/20 px-2.5 py-0.5 rounded-full font-medium text-emerald-200">
               <Coins className="w-3.5 h-3.5" />
               <span>{userProfile.coins} Moedas BM</span>
@@ -497,6 +522,62 @@ export const Navbar: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* Desktop Navigation Bar (mirrors mobile bottom navigation on screens >= md) */}
+      <nav
+        id="desktop-navigation"
+        aria-label="Navegação principal desktop"
+        className="hidden md:block bg-white text-gray-600 border-t border-emerald-900/10 border-b border-gray-200/80"
+      >
+        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between gap-2 overflow-x-auto scrollbar-none">
+          <div className="flex items-center gap-1 py-1.5">
+            {desktopNavItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleDesktopNav(item.id)}
+                  className={`relative flex items-center gap-2 px-3 py-2 rounded-xl text-xs transition-all cursor-pointer whitespace-nowrap ${
+                    item.isActive
+                      ? 'bg-emerald-50 text-emerald-700 font-extrabold shadow-2xs ring-1 ring-emerald-200'
+                      : 'text-gray-600 hover:text-emerald-700 hover:bg-gray-50 font-semibold'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 ${
+                      item.isActive ? 'text-emerald-600 stroke-[2.4]' : 'stroke-[1.9]'
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                  {item.badge > 0 && (
+                    <span
+                      className={`${item.badgeColor} text-white text-[10px] font-black min-w-[18px] h-4.5 px-1.5 rounded-full flex items-center justify-center leading-none`}
+                    >
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={() => handleDesktopNav('seller_center')}
+            className={`flex items-center gap-2 px-3 py-2 my-1.5 rounded-xl text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              currentView === 'seller_center'
+                ? 'bg-blue-50 text-blue-700 font-extrabold ring-1 ring-blue-200'
+                : 'text-gray-600 hover:text-blue-700 hover:bg-blue-50/70 font-semibold'
+            }`}
+          >
+            <Store
+              className={`w-4 h-4 ${
+                currentView === 'seller_center' ? 'text-blue-600 stroke-[2.4]' : 'stroke-[1.9]'
+              }`}
+            />
+            <span>Central do Lojista</span>
+          </button>
+        </div>
+      </nav>
     </header>
   );
 };

@@ -1,0 +1,6 @@
+{
+  "name": "BM Shop - Brumadinho MarketPlace",
+  "description": "Marketplace completo BM Shop de Brumadinho com chat integrado, ofertas locais e regionais, cupons de desconto e garantia de compra segura.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

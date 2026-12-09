@@ -125,6 +125,8 @@ interface MarketplaceContextType {
   isChatOpen: boolean;
   setIsChatOpen: (open: boolean) => void;
   openChatWithSeller: (sellerId: string, sellerName: string, sellerAvatar: string, productContext?: Product) => void;
+  openSupportChat: () => void;
+  sendSupportReply: (text: string) => void;
   sendChatMessage: (threadId: string, text: string, offerPrice?: number, imageAttachment?: string) => void;
   respondToOffer: (threadId: string, messageId: string, accept: boolean) => void;
   totalUnreadChatCount: number;
@@ -160,8 +162,8 @@ interface MarketplaceContextType {
   logout: () => void;
   adminViewMode: 'admin_dashboard' | 'client_preview';
   setAdminViewMode: (mode: 'admin_dashboard' | 'client_preview') => void;
-  adminActiveTab: 'overview' | 'products' | 'orders' | 'reviews' | 'coupons' | 'users';
-  setAdminActiveTab: (tab: 'overview' | 'products' | 'orders' | 'reviews' | 'coupons' | 'users') => void;
+  adminActiveTab: 'overview' | 'products' | 'orders' | 'reviews' | 'coupons' | 'users' | 'support';
+  setAdminActiveTab: (tab: 'overview' | 'products' | 'orders' | 'reviews' | 'coupons' | 'users' | 'support') => void;
 
   // Admin Operations
   updateProduct: (productId: string, updates: Partial<Product>) => void;
@@ -305,7 +307,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   });
 
   const [adminViewMode, setAdminViewMode] = useState<'admin_dashboard' | 'client_preview'>('admin_dashboard');
-  const [adminActiveTab, setAdminActiveTab] = useState<'overview' | 'products' | 'orders' | 'reviews' | 'coupons' | 'users'>('overview');
+  const [adminActiveTab, setAdminActiveTab] = useState<'overview' | 'products' | 'orders' | 'reviews' | 'coupons' | 'users' | 'support'>('overview');
 
   // Checkout & Orders
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -342,7 +344,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             .map((t: ChatThread) => ({
               ...t,
               sellerAvatar:
-                t.sellerAvatar && t.sellerAvatar.trim() !== ''
+                t.sellerId === 'support_bmshop'
+                  ? ''
+                  : t.sellerAvatar && t.sellerAvatar.trim() !== ''
                   ? t.sellerAvatar
                   : 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=150&auto=format&fit=crop&q=80',
               productImage:
@@ -1040,6 +1044,105 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setIsChatOpen(true);
   };
 
+  // Open Support Chat (Customer Help)
+  const openSupportChat = () => {
+    const supportSellerId = 'support_bmshop';
+    const supportThreadId = 'thread_support_bmshop';
+    let thread = chatThreads.find((t) => t.sellerId === supportSellerId);
+
+    if (!thread) {
+      thread = {
+        id: supportThreadId,
+        sellerId: supportSellerId,
+        sellerName: 'Suporte',
+        sellerAvatar: '',
+        isOfficial: true,
+        lastMessage: 'Canal de ajuda e atendimento ao cliente',
+        lastMessageTime: 'Agora',
+        unreadCount: 0,
+        messages: [
+          {
+            id: generateRandomId('msg'),
+            threadId: supportThreadId,
+            senderId: 'system',
+            senderName: 'Suporte BM Shop',
+            text: 'Olá! Precisa de ajuda? Envie suas dúvidas sobre pedidos, entregas, pagamentos ou sua conta aqui no Suporte.',
+            timestamp: 'Agora',
+            isRead: true,
+          },
+        ],
+      };
+      setChatThreads((prev) => [thread!, ...prev]);
+    } else if (thread.unreadCount > 0) {
+      thread = { ...thread, unreadCount: 0 };
+      setChatThreads((prev) => prev.map((t) => (t.id === thread!.id ? thread! : t)));
+    }
+
+    setActiveChatThread(thread);
+    setIsChatOpen(true);
+  };
+
+  // Admin reply inside Support thread
+  const sendSupportReply = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const supportSellerId = 'support_bmshop';
+    const supportThreadId = 'thread_support_bmshop';
+    const nowTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+    const replyMsg: ChatMessage = {
+      id: generateRandomId('msg'),
+      threadId: supportThreadId,
+      senderId: 'seller',
+      senderName: 'Suporte',
+      text: clean,
+      timestamp: nowTime,
+      isRead: false,
+    };
+
+    setChatThreads((prev) => {
+      const exists = prev.some((t) => t.sellerId === supportSellerId);
+      if (!exists) {
+        const newThread: ChatThread = {
+          id: supportThreadId,
+          sellerId: supportSellerId,
+          sellerName: 'Suporte',
+          sellerAvatar: '',
+          isOfficial: true,
+          lastMessage: clean,
+          lastMessageTime: nowTime,
+          unreadCount: 1,
+          messages: [
+            {
+              id: generateRandomId('msg'),
+              threadId: supportThreadId,
+              senderId: 'system',
+              senderName: 'Suporte BM Shop',
+              text: 'Olá! Precisa de ajuda? Envie suas dúvidas sobre pedidos, entregas, pagamentos ou sua conta aqui no Suporte.',
+              timestamp: 'Agora',
+              isRead: true,
+            },
+            replyMsg,
+          ],
+        };
+        return [newThread, ...prev];
+      }
+      return prev.map((t) =>
+        t.sellerId === supportSellerId
+          ? {
+              ...t,
+              lastMessage: clean,
+              lastMessageTime: nowTime,
+              unreadCount: (t.unreadCount || 0) + 1,
+              messages: [...t.messages, replyMsg],
+            }
+          : t
+      );
+    });
+
+    showToast('Resposta enviada para o cliente no Suporte!', 'success');
+  };
+
   // Send Chat Message with automated Smart Seller AI Reply simulation
   const sendChatMessage = (
     threadId: string,
@@ -1089,12 +1192,23 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       })
     );
 
-    // Simulated Smart Seller / Merchant auto-reply
+    // Simulated Smart Seller / Support auto-reply
     setTimeout(() => {
-      let sellerReplyText = 'Olá! Obrigado pelo contato. Como podemos te ajudar mais com este produto?';
+      const isSupportThread = thread?.sellerId === 'support_bmshop';
+      let sellerReplyText = isSupportThread
+        ? 'Recebemos sua dúvida no Suporte! Nossa equipe já está analisando sua solicitação e responderá por aqui em instantes. 😊'
+        : 'Olá! Obrigado pelo contato. Como podemos te ajudar mais com este produto?';
       const lower = text.toLowerCase();
 
-      if (offerPrice) {
+      if (isSupportThread) {
+        if (lower.includes('pedido') || lower.includes('rastre')) {
+          sellerReplyText = 'Recebemos sua solicitação sobre o pedido! Você pode acompanhar cada etapa em "Meus Pedidos" e nossa equipe de Suporte também já está verificando por aqui. 📦';
+        } else if (lower.includes('pagamento') || lower.includes('reembolso') || lower.includes('pix')) {
+          sellerReplyText = 'Sua dúvida sobre pagamento/reembolso foi registrada no Suporte! Lembrando que suas compras contam com a Garantia BM Shop até a entrega confirmada. 🛡️';
+        } else if (lower.includes('cupom') || lower.includes('conta') || lower.includes('endereço')) {
+          sellerReplyText = 'Recebemos sua dúvida! Você pode conferir seus cupons na aba "Ofertas" e atualizar seu endereço em "Conta". Caso precise de algo específico, nossa equipe responde em breve.';
+        }
+      } else if (offerPrice) {
         sellerReplyText = `Recebemos sua proposta de oferta de R$ ${offerPrice.toFixed(2)}! Analisamos aqui e aceitamos para fechar agora. Pode prosseguir com o pedido no carrinho! 😊`;
       } else if (lower.includes('disponível') || lower.includes('estoque') || lower.includes('tem')) {
         sellerReplyText = 'Sim, temos estoque à pronta entrega! Fazendo o pedido agora, enviamos no próximo dia útil com código de rastreamento. 🚀';
@@ -1162,7 +1276,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const totalUnreadChatCount = chatThreads.reduce((acc, t) => acc + (t.unreadCount || 0), 0);
 
   // Role detection
-  const isAdmin = userProfile.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() || userProfile.role === 'admin';
+  const isAdmin =
+    isAuthenticated &&
+    (userProfile.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() || userProfile.role === 'admin');
 
   // Authentication methods
   const login = (email: string, password?: string, name?: string, requestedRole?: 'admin' | 'customer') => {
@@ -1221,7 +1337,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const logout = () => {
     setIsAuthenticated(false);
+    setUserProfile(initialUserProfile);
+    setAdminViewMode('client_preview');
+    setSelectedProduct(null);
+    setIsCartOpen(false);
+    setIsChatOpen(false);
+    setIsCheckoutOpen(false);
+    setCurrentView('login');
     localStorage.setItem('bmshop_auth', 'false');
+    localStorage.setItem('bmshop_user', JSON.stringify(initialUserProfile));
     showToast('Você saiu com segurança da sua conta.', 'info', 'Desconectado');
   };
 
@@ -1588,6 +1712,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         isChatOpen,
         setIsChatOpen,
         openChatWithSeller,
+        openSupportChat,
+        sendSupportReply,
         sendChatMessage,
         respondToOffer,
         totalUnreadChatCount,

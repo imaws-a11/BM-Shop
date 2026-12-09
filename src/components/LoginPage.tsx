@@ -11,7 +11,6 @@ import {
   EyeOff,
   Sparkles,
   ArrowRight,
-  ArrowLeft,
   Truck,
   CheckCircle2,
   AlertCircle,
@@ -20,7 +19,7 @@ import {
 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
-  const { login, setCurrentView } = useMarketplace();
+  const { login } = useMarketplace();
 
   // Mode: 'login' | 'register'
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -71,34 +70,25 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#f0fdf4] via-[#f8fafc] to-white text-gray-900">
       {/* Top Header */}
-      <header className="bg-white border-b border-gray-200 py-3.5 px-4 sm:px-8 shadow-xs">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-md shadow-emerald-600/20">
-              <ShoppingBag className="w-6 h-6 fill-current" />
+      <header className="bg-white/95 backdrop-blur-xs border-b border-gray-200 py-3 px-4 sm:px-8 shadow-xs sticky top-0 z-20">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 shrink-0">
+              <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl font-black text-emerald-700 tracking-tight">BM Shop</span>
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
-                  Brumadinho
-                </span>
-              </div>
-              <p className="text-[11px] text-gray-500 font-medium">Brumadinho MarketPlace</p>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-black text-emerald-700 tracking-tight leading-none">
+                BM Shop
+              </h1>
+              <p className="text-[11px] text-gray-500 font-medium mt-0.5 truncate">
+                Brumadinho MarketPlace
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setCurrentView('marketplace')}
-              className="text-xs font-bold text-emerald-800 hover:text-emerald-950 bg-emerald-100 hover:bg-emerald-200 px-3 py-1.5 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Voltar para a Loja</span>
-            </button>
-            <div className="hidden sm:flex items-center gap-2 text-xs text-gray-600">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Ambiente Seguro • MG</span>
-            </div>
+
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1.5 rounded-xl shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
+            <span>Ambiente Seguro</span>
           </div>
         </div>
       </header>
@@ -167,29 +157,27 @@ export const LoginPage: React.FC = () => {
             <div className="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
               
               {/* Header of Form */}
-              <div className="p-6 sm:p-7 border-b border-gray-100 bg-gradient-to-r from-emerald-50/60 to-blue-50/40">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-xl font-extrabold text-gray-900 flex items-center gap-2">
-                      <ShoppingBag className="w-5 h-5 text-emerald-600" />
-                      {authMode === 'login' ? 'Entrar no BM Shop' : 'Criar Nova Conta'}
+              <div className="p-5 sm:p-7 border-b border-gray-100 bg-gradient-to-r from-emerald-50/70 to-teal-50/40">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 flex items-center gap-2 leading-tight">
+                      <ShoppingBag className="w-5 h-5 text-emerald-600 shrink-0" />
+                      <span>{authMode === 'login' ? 'Entrar no BM Shop' : 'Criar Nova Conta'}</span>
                     </h2>
                     <p className="text-xs text-gray-500 mt-1">
-                      Brumadinho MarketPlace • Acesso para clientes e administração
+                      Acesse sua conta para comprar ou gerenciar pedidos
                     </p>
                   </div>
-                  <div className="text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode(authMode === 'login' ? 'register' : 'login');
-                        setErrorMessage('');
-                      }}
-                      className="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                    >
-                      {authMode === 'login' ? 'Criar conta' : 'Já sou cliente'}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode(authMode === 'login' ? 'register' : 'login');
+                      setErrorMessage('');
+                    }}
+                    className="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-xl transition-colors cursor-pointer shrink-0"
+                  >
+                    {authMode === 'login' ? 'Criar conta' : 'Já sou cliente'}
+                  </button>
                 </div>
               </div>
 
@@ -376,15 +364,15 @@ export const LoginPage: React.FC = () => {
                 </div>
 
                 {/* Footer Security Badges */}
-                <div className="pt-2 flex items-center justify-center gap-4 text-[11px] text-gray-400">
+                <div className="pt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-gray-400">
                   <span className="flex items-center gap-1 text-emerald-700">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Criptografia SSL
                   </span>
-                  <span>•</span>
-                  <span className="flex items-center gap-1 text-blue-700">
-                    <MapPin className="w-3.5 h-3.5 text-blue-600" /> Brumadinho - MG
+                  <span className="hidden sm:inline">•</span>
+                  <span className="flex items-center gap-1 text-emerald-700">
+                    <MapPin className="w-3.5 h-3.5 text-emerald-600" /> Brumadinho - MG
                   </span>
-                  <span>•</span>
+                  <span className="hidden sm:inline">•</span>
                   <span className="flex items-center gap-1 text-emerald-700">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Garantia BM Shop
                   </span>

@@ -13,13 +13,16 @@ import {
   Truck,
   Image as ImageIcon,
   Sparkles,
+  Pencil,
 } from 'lucide-react';
 import { formatBRL } from '../utils/formatters';
+import { Product } from '../types';
 
 export const SellerCenterView: React.FC = () => {
   const {
     products,
     addProduct,
+    updateProduct,
     orders,
     setIsChatOpen,
     setCurrentView,
@@ -28,6 +31,7 @@ export const SellerCenterView: React.FC = () => {
   } = useMarketplace();
 
   const [showAddProductForm, setShowAddProductForm] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   // Form state
   const [title, setTitle] = useState('');
@@ -45,11 +49,50 @@ export const SellerCenterView: React.FC = () => {
   const totalRevenue = orders.reduce((acc, o) => acc + o.totalPaid, 0);
   const pendingOrders = orders.filter((o) => o.status === 'paid' || o.status === 'preparing').length;
 
+  const handleStartEdit = (p: Product) => {
+    setEditingProduct(p);
+    setTitle(p.title);
+    setCategory(p.category || 'Eletrônicos');
+    setPrice(p.price.toFixed(2).replace('.', ','));
+    setOriginalPrice(p.originalPrice ? p.originalPrice.toFixed(2).replace('.', ',') : '');
+    setStock(String(p.stock ?? 20));
+    setImageUrl(
+      p.images?.[0] && p.images[0].trim() !== ''
+        ? p.images[0]
+        : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80'
+    );
+    setDescription(p.description || '');
+    setFreeShipping(Boolean(p.freeShipping));
+    if (p.variations) {
+      setVariationName(p.variations.name);
+      setVariationOptions(p.variations.options.map((o) => o.name).join(', '));
+    } else {
+      setVariationName('Cor');
+      setVariationOptions('');
+    }
+    setShowAddProductForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const resetSellerForm = () => {
+    setEditingProduct(null);
+    setTitle('');
+    setCategory('Eletrônicos');
+    setPrice('');
+    setOriginalPrice('');
+    setStock('50');
+    setImageUrl('https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80');
+    setDescription('');
+    setFreeShipping(true);
+    setVariationName('Cor');
+    setVariationOptions('Preto, Branco, Grafite');
+  };
+
   const handleCreateProduct = (e: React.FormEvent) => {
     e.preventDefault();
     const priceNum = parseFloat(price.replace(',', '.'));
     const origPriceNum = originalPrice ? parseFloat(originalPrice.replace(',', '.')) : priceNum * 1.4;
-    const stockNum = parseInt(stock, 10) || 20;
+    const stockNum = Math.max(0, parseInt(stock, 10) || 0);
 
     if (isNaN(priceNum) || priceNum <= 0) {
       showToast('Por favor, digite um preço válido', 'warning');
@@ -67,45 +110,68 @@ export const SellerCenterView: React.FC = () => {
       }))
       .filter((v) => v.name.length > 0);
 
-    addProduct({
-      title: title.trim(),
-      category,
-      price: priceNum,
-      originalPrice: origPriceNum,
-      discountPercentage: discountPct,
-      stock: stockNum,
-      freeShipping,
-      images: [
-        imageUrl && imageUrl.trim() !== ''
-          ? imageUrl.trim()
-          : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80',
-      ],
-      description: description.trim() || 'Produto original com envio rápido e garantia total BM Shop em Brumadinho.',
-      specifications: {
-        'Garantia': '90 dias direto com o vendedor',
-        'Envio': 'Envio Imediato em até 24h',
-        'Condição': 'Novo / Lacrado',
-      },
-      tags: ['Lançamento', freeShipping ? 'Frete Grátis' : 'Envio 24h'],
-      variations:
-        parsedVariations.length > 0
-          ? {
-              name: variationName,
-              options: parsedVariations,
-            }
-          : undefined,
-      installments: {
-        count: 3,
-        value: priceNum / 3,
-        interestFree: true,
-      },
-    });
+    const safeImg =
+      imageUrl && imageUrl.trim() !== ''
+        ? imageUrl.trim()
+        : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80';
 
-    // Reset form
-    setTitle('');
-    setPrice('');
-    setOriginalPrice('');
-    setDescription('');
+    if (editingProduct) {
+      updateProduct(editingProduct.id, {
+        title: title.trim(),
+        category,
+        price: priceNum,
+        originalPrice: origPriceNum,
+        discountPercentage: discountPct,
+        stock: stockNum,
+        freeShipping,
+        images: [safeImg, ...(editingProduct.images?.slice(1) || [])],
+        description: description.trim() || editingProduct.description,
+        variations:
+          parsedVariations.length > 0
+            ? {
+                name: variationName,
+                options: parsedVariations,
+              }
+            : undefined,
+        installments: {
+          count: 3,
+          value: Number((priceNum / 3).toFixed(2)),
+          interestFree: true,
+        },
+      });
+    } else {
+      addProduct({
+        title: title.trim(),
+        category,
+        price: priceNum,
+        originalPrice: origPriceNum,
+        discountPercentage: discountPct,
+        stock: stockNum,
+        freeShipping,
+        images: [safeImg],
+        description: description.trim() || 'Produto original com envio rápido e garantia total BM Shop em Brumadinho.',
+        specifications: {
+          'Garantia': '90 dias direto com o vendedor',
+          'Envio': 'Envio Imediato em até 24h',
+          'Condição': 'Novo / Lacrado',
+        },
+        tags: ['Lançamento', freeShipping ? 'Frete Grátis' : 'Envio 24h'],
+        variations:
+          parsedVariations.length > 0
+            ? {
+                name: variationName,
+                options: parsedVariations,
+              }
+            : undefined,
+        installments: {
+          count: 3,
+          value: priceNum / 3,
+          interestFree: true,
+        },
+      });
+    }
+
+    resetSellerForm();
     setShowAddProductForm(false);
   };
 
@@ -131,7 +197,15 @@ export const SellerCenterView: React.FC = () => {
         </div>
 
         <button
-          onClick={() => setShowAddProductForm(!showAddProductForm)}
+          onClick={() => {
+            if (showAddProductForm) {
+              setShowAddProductForm(false);
+              resetSellerForm();
+            } else {
+              resetSellerForm();
+              setShowAddProductForm(true);
+            }
+          }}
           className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-5 py-3 rounded-xl shadow-lg shadow-emerald-600/25 flex items-center gap-2 transition-all cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0"
         >
           <Plus className="w-4 h-4" />
@@ -180,15 +254,20 @@ export const SellerCenterView: React.FC = () => {
         </div>
       </div>
 
-      {/* Add Product Form Drawer */}
+      {/* Add / Edit Product Form Drawer */}
       {showAddProductForm && (
         <div className="bg-white rounded-3xl p-6 shadow-xl border border-emerald-200 space-y-5 animate-in slide-in-from-top-3 duration-200">
           <div className="flex items-center justify-between pb-3 border-b border-gray-100">
             <h3 className="font-extrabold text-base text-gray-900 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-emerald-600" /> Cadastrar Novo Produto no Marketplace
+              <Sparkles className="w-5 h-5 text-emerald-600" />
+              <span>{editingProduct ? 'Editar Produto Anunciado' : 'Cadastrar Novo Produto no Marketplace'}</span>
             </h3>
             <button
-              onClick={() => setShowAddProductForm(false)}
+              type="button"
+              onClick={() => {
+                setShowAddProductForm(false);
+                resetSellerForm();
+              }}
               className="text-xs text-gray-500 hover:text-gray-700 cursor-pointer"
             >
               Cancelar
@@ -220,12 +299,22 @@ export const SellerCenterView: React.FC = () => {
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-800 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400"
                 >
-                  <option value="Eletrônicos">Eletrônicos</option>
-                  <option value="Moda">Moda</option>
-                  <option value="Casa & Decoração">Casa & Decoração</option>
-                  <option value="Games">Games</option>
-                  <option value="Beleza & Saúde">Beleza & Saúde</option>
-                  <option value="Acessórios">Acessórios</option>
+                  {[
+                    'Eletrônicos',
+                    'Moda',
+                    'Casa & Decoração',
+                    'Games',
+                    'Beleza & Saúde',
+                    'Acessórios',
+                    ...(category &&
+                    !['Eletrônicos', 'Moda', 'Casa & Decoração', 'Games', 'Beleza & Saúde', 'Acessórios'].includes(category)
+                      ? [category]
+                      : []),
+                  ].map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -317,7 +406,7 @@ export const SellerCenterView: React.FC = () => {
                 type="submit"
                 className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs py-3.5 rounded-xl shadow-lg shadow-emerald-600/25 transition-all cursor-pointer"
               >
-                Publicar Anúncio Agora
+                {editingProduct ? 'Salvar Alterações do Produto' : 'Publicar Anúncio Agora'}
               </button>
             </div>
           </form>
@@ -364,14 +453,24 @@ export const SellerCenterView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="text-right shrink-0">
+              <div className="text-right shrink-0 space-y-1">
                 <div className="font-extrabold text-xs text-emerald-700">{formatBRL(p.price)}</div>
-                <button
-                  onClick={() => setSelectedProduct(p)}
-                  className="text-[11px] text-gray-500 hover:text-emerald-700 underline font-medium cursor-pointer"
-                >
-                  Ver no Site
-                </button>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleStartEdit(p)}
+                    className="text-[11px] text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Editar</span>
+                  </button>
+                  <button
+                    onClick={() => setSelectedProduct(p)}
+                    className="text-[11px] text-gray-500 hover:text-emerald-700 underline font-medium cursor-pointer"
+                  >
+                    Ver no Site
+                  </button>
+                </div>
               </div>
             </div>
           ))}

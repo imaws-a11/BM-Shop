@@ -194,7 +194,17 @@ const MarketplaceContent: React.FC = () => {
 };
 
 const MainRouter: React.FC = () => {
-  const { isAdmin, adminViewMode, currentView } = useMarketplace();
+  const { isAuthenticated, isAdmin, adminViewMode, currentView } = useMarketplace();
+
+  // If logged out or navigated specifically to login page, show LoginPage
+  if (!isAuthenticated || currentView === 'login') {
+    return (
+      <>
+        <ToastContainer />
+        <LoginPage />
+      </>
+    );
+  }
 
   // If admin and in Master Dashboard mode, display the Admin Portal
   if (isAdmin && adminViewMode === 'admin_dashboard') {
@@ -202,16 +212,6 @@ const MainRouter: React.FC = () => {
       <>
         <ToastContainer />
         <AdminPortalView />
-      </>
-    );
-  }
-
-  // If user navigated specifically to full login page
-  if (currentView === 'login') {
-    return (
-      <>
-        <ToastContainer />
-        <LoginPage />
       </>
     );
   }

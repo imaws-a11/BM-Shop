@@ -13,6 +13,7 @@ import {
   Store,
   ExternalLink,
   Plus,
+  Headphones,
 } from 'lucide-react';
 import { formatBRL } from '../utils/formatters';
 
@@ -24,6 +25,7 @@ export const IntegratedChat: React.FC = () => {
     activeChatThread,
     setActiveChatThread,
     openChatWithSeller,
+    openSupportChat,
     sendChatMessage,
     totalUnreadChatCount,
     setSelectedProduct,
@@ -89,12 +91,23 @@ export const IntegratedChat: React.FC = () => {
     }
   };
 
-  const quickQuestions = [
-    'Olá! Está disponível à pronta entrega?',
-    'Faz o envio ainda hoje?',
-    'O produto é 100% original e novo?',
-    'Tem como dar um desconto no PIX?',
-  ];
+  const isSupportThread = activeChatThread?.sellerId === 'support_bmshop';
+  const supportThread = chatThreads.find((t) => t.sellerId === 'support_bmshop');
+  const storeThreads = chatThreads.filter((t) => t.sellerId !== 'support_bmshop');
+
+  const quickQuestions = isSupportThread
+    ? [
+        'Preciso de ajuda com um pedido',
+        'Dúvida sobre entrega e rastreio',
+        'Dúvida sobre pagamento ou reembolso',
+        'Problema com cupom ou minha conta',
+      ]
+    : [
+        'Olá! Está disponível à pronta entrega?',
+        'Faz o envio ainda hoje?',
+        'O produto é 100% original e novo?',
+        'Tem como dar um desconto no PIX?',
+      ];
 
   const handleQuickQuestion = (q: string) => {
     if (activeChatThread) {
@@ -137,10 +150,20 @@ export const IntegratedChat: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openSupportChat()}
+            className="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border border-white/20"
+            title="Abrir Suporte"
+          >
+            <Headphones className="w-3.5 h-3.5 text-emerald-200" />
+            <span>Suporte</span>
+          </button>
+
           <button
             onClick={() => setIsChatOpen(false)}
-            className="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+            className="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
             title="Fechar Chat"
           >
             <X className="w-5 h-5" />
@@ -153,11 +176,38 @@ export const IntegratedChat: React.FC = () => {
         {/* If no active thread selected or in multi-thread view, show threads list */}
         {!activeChatThread ? (
           <div className="w-full min-h-0 flex flex-col bg-gray-50">
-            <div className="p-3 bg-white border-b border-gray-100 font-bold text-xs text-gray-700 uppercase tracking-wider">
-              Conversas com Lojas ({chatThreads.length})
+            {/* Atalho fixo de Suporte */}
+            <button
+              type="button"
+              onClick={() => openSupportChat()}
+              className="w-full p-3.5 bg-emerald-50/80 hover:bg-emerald-100/70 border-b border-emerald-200 flex items-center justify-between gap-3 transition-colors cursor-pointer text-left shrink-0"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <Headphones className="w-5 h-5" />
+                  {(supportThread?.unreadCount || 0) > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-blue-600 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center border border-white">
+                      {supportThread?.unreadCount}
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="font-extrabold text-xs text-gray-900">Suporte</div>
+                  <p className="text-[11px] text-gray-600 truncate">
+                    Precisa de ajuda? Envie suas dúvidas por aqui
+                  </p>
+                </div>
+              </div>
+              <span className="text-[11px] font-bold text-emerald-700 bg-white border border-emerald-200 px-2.5 py-1 rounded-lg shrink-0">
+                Ajuda
+              </span>
+            </button>
+
+            <div className="p-3 bg-white border-b border-gray-100 font-bold text-xs text-gray-700 uppercase tracking-wider shrink-0">
+              Conversas com Lojas ({storeThreads.length})
             </div>
             <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
-              {chatThreads.map((thread) => (
+              {storeThreads.map((thread) => (
                 <div
                   key={thread.id}
                   onClick={() => openChatWithSeller(thread.sellerId, thread.sellerName, thread.sellerAvatar)}
@@ -202,7 +252,7 @@ export const IntegratedChat: React.FC = () => {
         ) : (
           /* Active Thread View */
           <div className="w-full min-h-0 flex flex-col h-full bg-slate-50">
-            {/* Thread Seller Bar */}
+            {/* Thread Seller / Support Bar */}
             <div className="bg-white border-b border-gray-200 p-2.5 flex items-center justify-between shadow-xs shrink-0">
               <div className="flex items-center gap-2.5">
                 <button
@@ -211,13 +261,17 @@ export const IntegratedChat: React.FC = () => {
                     if (ctx) ctx.unreadCount = 0;
                     setActiveChatThread(null);
                   }}
-                  className="p-1 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors"
+                  className="p-1 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors cursor-pointer"
                   title="Voltar para lista de conversas"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
 
-                {activeChatThread.sellerAvatar && activeChatThread.sellerAvatar.trim() !== '' ? (
+                {isSupportThread ? (
+                  <div className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-xs">
+                    <Headphones className="w-5 h-5" />
+                  </div>
+                ) : activeChatThread.sellerAvatar && activeChatThread.sellerAvatar.trim() !== '' ? (
                   <img
                     src={activeChatThread.sellerAvatar}
                     alt={activeChatThread.sellerName}
@@ -231,24 +285,30 @@ export const IntegratedChat: React.FC = () => {
 
                 <div>
                   <div className="font-bold text-xs text-gray-900 flex items-center gap-1">
-                    <span>{activeChatThread.sellerName}</span>
+                    <span>{isSupportThread ? 'Suporte' : activeChatThread.sellerName}</span>
                   </div>
                   <div className="flex items-center gap-1 text-[10px] text-emerald-600 font-medium">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Online agora • Responde em minutos</span>
+                    <span>
+                      {isSupportThread
+                        ? 'Atendimento ao Cliente • Online agora'
+                        : 'Online agora • Responde em minutos'}
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* Offer Button */}
-              <button
-                onClick={() => setShowOfferModal(true)}
-                className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-[11px] px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
-                title="Fazer proposta de negociação"
-              >
-                <DollarSign className="w-3.5 h-3.5" />
-                <span>Oferta</span>
-              </button>
+              {/* Offer Button (only for seller chats, not Support) */}
+              {!isSupportThread && (
+                <button
+                  onClick={() => setShowOfferModal(true)}
+                  className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-[11px] px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
+                  title="Fazer proposta de negociação"
+                >
+                  <DollarSign className="w-3.5 h-3.5" />
+                  <span>Oferta</span>
+                </button>
+              )}
             </div>
 
             {/* Pinned Product Banner if present */}
@@ -415,7 +475,11 @@ export const IntegratedChat: React.FC = () => {
 
               <input
                 type="text"
-                placeholder="Digite sua mensagem para a loja..."
+                placeholder={
+                  isSupportThread
+                    ? 'Digite sua dúvida para o suporte...'
+                    : 'Digite sua mensagem para a loja...'
+                }
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
                 className="flex-1 bg-gray-100 text-gray-900 text-xs px-3.5 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400"

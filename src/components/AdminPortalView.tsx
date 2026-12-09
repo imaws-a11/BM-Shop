@@ -30,6 +30,8 @@ import {
   Store,
   ChevronRight,
   Filter,
+  Headphones,
+  Send,
 } from 'lucide-react';
 import { Product, Coupon, OrderStatus } from '../types';
 
@@ -53,6 +55,8 @@ export const AdminPortalView: React.FC = () => {
     createCoupon,
     deleteCoupon,
     giftCoinsToUser,
+    chatThreads,
+    sendSupportReply,
     showToast,
   } = useMarketplace();
 
@@ -67,6 +71,7 @@ export const AdminPortalView: React.FC = () => {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [replyingReview, setReplyingReview] = useState<{ productId: string; reviewId: string } | null>(null);
   const [replyText, setReplyText] = useState('');
+  const [supportReplyText, setSupportReplyText] = useState('');
   const [justExecutedStep, setJustExecutedStep] = useState<string | null>(null);
   const stepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -183,11 +188,52 @@ export const AdminPortalView: React.FC = () => {
       : '5.0';
 
   // Handlers
+  const resetProductForm = () => {
+    setEditingProduct(null);
+    setNewTitle('');
+    setNewPrice('');
+    setNewOriginalPrice('');
+    setNewCategory('Eletrônicos');
+    setNewStock('100');
+    setNewImageUrl('https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80');
+    setNewDescription('');
+    setNewFreeShipping(true);
+    setNewIsFlashDeal(false);
+  };
+
+  const handleOpenAddProduct = () => {
+    resetProductForm();
+    setShowAddProductModal(true);
+  };
+
+  const handleOpenEditProduct = (product: Product) => {
+    setEditingProduct(product);
+    setNewTitle(product.title);
+    setNewPrice(product.price.toFixed(2).replace('.', ','));
+    setNewOriginalPrice(product.originalPrice ? product.originalPrice.toFixed(2).replace('.', ',') : '');
+    setNewCategory(product.category || 'Eletrônicos');
+    setNewStock(String(product.stock ?? 0));
+    setNewImageUrl(
+      product.images?.[0] && product.images[0].trim() !== ''
+        ? product.images[0]
+        : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80'
+    );
+    setNewDescription(product.description || '');
+    setNewFreeShipping(Boolean(product.freeShipping));
+    setNewIsFlashDeal(Boolean(product.isFlashDeal));
+    setShowAddProductModal(true);
+  };
+
   const handleSaveNewProduct = (e: React.FormEvent) => {
     e.preventDefault();
     const priceNum = parseFloat(newPrice.replace(',', '.'));
     const origPriceNum = newOriginalPrice ? parseFloat(newOriginalPrice.replace(',', '.')) : priceNum * 1.35;
-    const stockNum = parseInt(newStock, 10) || 50;
+    const stockNum = Math.max(0, parseInt(newStock, 10) || 0);
+
+    if (!newTitle.trim()) {
+      showToast('Digite o título do produto.', 'warning');
+      return;
+    }
 
     if (isNaN(priceNum) || priceNum <= 0) {
       showToast('Digite um valor de preço válido.', 'warning');
@@ -195,37 +241,58 @@ export const AdminPortalView: React.FC = () => {
     }
 
     const discountPct = origPriceNum > priceNum ? Math.round(((origPriceNum - priceNum) / origPriceNum) * 100) : 0;
+    const primaryImg =
+      newImageUrl && newImageUrl.trim() !== ''
+        ? newImageUrl.trim()
+        : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80';
 
-    addProduct({
-      title: newTitle,
-      price: priceNum,
-      originalPrice: origPriceNum,
-      discountPercentage: discountPct,
-      stock: stockNum,
-      category: newCategory,
-      images: [
-        newImageUrl && newImageUrl.trim() !== ''
-          ? newImageUrl.trim()
-          : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80',
-      ],
-      description: newDescription || 'Produto cadastrado via Painel Master BM Shop.',
-      specifications: { 'Origem': 'Nacional / Brumadinho', 'Garantia': '90 dias' },
-      tags: [newCategory, newFreeShipping ? 'Frete Grátis' : ''],
-      isFlashDeal: newIsFlashDeal,
-      flashDealSoldPercentage: newIsFlashDeal ? 35 : undefined,
-      freeShipping: newFreeShipping,
-      installments: {
-        count: 6,
-        value: Number((priceNum / 6).toFixed(2)),
-        interestFree: true,
-      },
-    });
+    if (editingProduct) {
+      const installmentCount = editingProduct.installments?.count || 6;
+      updateProduct(editingProduct.id, {
+        title: newTitle.trim(),
+        price: priceNum,
+        originalPrice: origPriceNum,
+        discountPercentage: discountPct,
+        stock: stockNum,
+        category: newCategory,
+        images: [primaryImg, ...(editingProduct.images?.slice(1) || [])],
+        description: newDescription.trim() || editingProduct.description,
+        freeShipping: newFreeShipping,
+        isFlashDeal: newIsFlashDeal,
+        flashDealSoldPercentage: newIsFlashDeal
+          ? editingProduct.flashDealSoldPercentage || 35
+          : undefined,
+        installments: {
+          count: installmentCount,
+          value: Number((priceNum / installmentCount).toFixed(2)),
+          interestFree: editingProduct.installments?.interestFree ?? true,
+        },
+      });
+    } else {
+      addProduct({
+        title: newTitle.trim(),
+        price: priceNum,
+        originalPrice: origPriceNum,
+        discountPercentage: discountPct,
+        stock: stockNum,
+        category: newCategory,
+        images: [primaryImg],
+        description: newDescription.trim() || 'Produto cadastrado via Painel Master BM Shop.',
+        specifications: { 'Origem': 'Nacional / Brumadinho', 'Garantia': '90 dias' },
+        tags: [newCategory, newFreeShipping ? 'Frete Grátis' : ''],
+        isFlashDeal: newIsFlashDeal,
+        flashDealSoldPercentage: newIsFlashDeal ? 35 : undefined,
+        freeShipping: newFreeShipping,
+        installments: {
+          count: 6,
+          value: Number((priceNum / 6).toFixed(2)),
+          interestFree: true,
+        },
+      });
+    }
 
     setShowAddProductModal(false);
-    setNewTitle('');
-    setNewPrice('');
-    setNewOriginalPrice('');
-    setNewDescription('');
+    resetProductForm();
   };
 
   const handleSaveCoupon = (e: React.FormEvent) => {
@@ -379,6 +446,26 @@ export const AdminPortalView: React.FC = () => {
           >
             <Users className="w-4 h-4" />
             <span>Gestão de Usuários</span>
+          </button>
+
+          <button
+            onClick={() => setAdminActiveTab('support')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              adminActiveTab === 'support'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+            }`}
+          >
+            <Headphones className="w-4 h-4" />
+            <span>
+              Suporte (
+              {(
+                chatThreads
+                  .find((t) => t.sellerId === 'support_bmshop')
+                  ?.messages.filter((m) => m.senderId === 'user').length || 0
+              )}
+              )
+            </span>
           </button>
         </div>
       </header>
@@ -606,7 +693,7 @@ export const AdminPortalView: React.FC = () => {
               </div>
 
               <button
-                onClick={() => setShowAddProductModal(true)}
+                onClick={handleOpenAddProduct}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md flex items-center gap-2 transition-all cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -694,13 +781,25 @@ export const AdminPortalView: React.FC = () => {
                             {product.salesCount} vendidos
                           </td>
                           <td className="py-3 px-4 text-right">
-                            <button
-                              onClick={() => deleteProduct(product.id)}
-                              className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/20 transition-all cursor-pointer"
-                              title="Remover produto do marketplace"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditProduct(product)}
+                                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-slate-700 hover:border-emerald-500 text-[11px] font-bold inline-flex items-center gap-1 transition-all cursor-pointer"
+                                title="Editar produto"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                                <span>Editar</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteProduct(product.id)}
+                                className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/20 transition-all cursor-pointer"
+                                title="Remover produto do marketplace"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1187,19 +1286,122 @@ export const AdminPortalView: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* TAB 7: ATENDIMENTO DE SUPORTE AO CLIENTE */}
+        {adminActiveTab === 'support' && (() => {
+          const supportThread = chatThreads.find((t) => t.sellerId === 'support_bmshop');
+          const supportMessages = supportThread?.messages || [];
+
+          return (
+            <div className="space-y-5 animate-in fade-in duration-200">
+              <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                    <Headphones className="w-4 h-4 text-emerald-400" />
+                    <span>Central de Suporte ao Cliente</span>
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Visualize dúvidas enviadas pelos clientes pelo atalho Suporte no chat e responda diretamente
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
+                <div className="p-4 sm:p-5 space-y-3 max-h-[420px] overflow-y-auto">
+                  {supportMessages.length === 0 ? (
+                    <div className="text-center py-10 text-xs text-slate-400">
+                      Nenhuma mensagem de suporte recebida ainda. Quando um cliente enviar uma dúvida pelo botão Suporte no chat, ela aparecerá aqui.
+                    </div>
+                  ) : (
+                    supportMessages.map((msg) => {
+                      const isCustomer = msg.senderId === 'user';
+                      const isSystem = msg.senderId === 'system';
+                      if (isSystem) {
+                        return (
+                          <div key={msg.id} className="text-center text-[11px] text-slate-400 bg-slate-800/60 border border-slate-800 rounded-xl px-3 py-2">
+                            {msg.text}
+                          </div>
+                        );
+                      }
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`flex flex-col ${isCustomer ? 'items-start' : 'items-end'}`}
+                        >
+                          <div
+                            className={`max-w-[85%] rounded-2xl p-3 text-xs leading-relaxed ${
+                              isCustomer
+                                ? 'bg-slate-800 text-slate-100 border border-slate-700'
+                                : 'bg-emerald-600 text-white'
+                            }`}
+                          >
+                            <div className="text-[10px] font-bold opacity-75 mb-1">
+                              {isCustomer ? `${msg.senderName} (Cliente)` : 'Suporte BM Shop'}
+                            </div>
+                            <p>{msg.text}</p>
+                          </div>
+                          <span className="text-[10px] text-slate-500 mt-1 px-1">{msg.timestamp}</span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!supportReplyText.trim()) return;
+                    sendSupportReply(supportReplyText);
+                    setSupportReplyText('');
+                  }}
+                  className="p-3 sm:p-4 bg-slate-950/60 border-t border-slate-800 flex items-center gap-2.5"
+                >
+                  <input
+                    type="text"
+                    placeholder="Responder dúvida do cliente pelo Suporte..."
+                    value={supportReplyText}
+                    onChange={(e) => setSupportReplyText(e.target.value)}
+                    className="flex-1 bg-slate-800 border border-slate-700 text-white placeholder:text-slate-500 text-xs px-3.5 py-2.5 rounded-xl outline-none focus:border-emerald-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!supportReplyText.trim()}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Enviar</span>
+                  </button>
+                </form>
+              </div>
+            </div>
+          );
+        })()}
       </main>
 
-      {/* MODAL: NOVO PRODUTO */}
+      {/* MODAL: NOVO / EDITAR PRODUTO */}
       {showAddProductModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 text-xs text-slate-200 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 text-xs text-slate-200 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="font-extrabold text-white text-sm flex items-center gap-2">
-                <Plus className="w-4 h-4 text-emerald-400" />
-                Cadastrar Novo Produto no Marketplace
+                {editingProduct ? (
+                  <>
+                    <Edit className="w-4 h-4 text-emerald-400" />
+                    <span>Editar Produto do Catálogo</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-4 h-4 text-emerald-400" />
+                    <span>Cadastrar Novo Produto no Marketplace</span>
+                  </>
+                )}
               </h3>
               <button
-                onClick={() => setShowAddProductModal(false)}
+                type="button"
+                onClick={() => {
+                  setShowAddProductModal(false);
+                  resetProductForm();
+                }}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
                 ✕
@@ -1251,17 +1453,44 @@ export const AdminPortalView: React.FC = () => {
                     onChange={(e) => setNewCategory(e.target.value)}
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-emerald-500"
                   >
-                    <option value="Eletrônicos">Eletrônicos</option>
-                    <option value="Roupas">Roupas</option>
-                    <option value="Casa & Cozinha">Casa & Cozinha</option>
-                    <option value="Beleza">Beleza</option>
-                    <option value="Calçados">Calçados</option>
+                    {[
+                      'Eletrônicos',
+                      'Moda',
+                      'Casa & Decoração',
+                      'Games',
+                      'Beleza & Saúde',
+                      'Acessórios',
+                      'Roupas',
+                      'Casa & Cozinha',
+                      'Beleza',
+                      'Calçados',
+                      ...(newCategory &&
+                      ![
+                        'Eletrônicos',
+                        'Moda',
+                        'Casa & Decoração',
+                        'Games',
+                        'Beleza & Saúde',
+                        'Acessórios',
+                        'Roupas',
+                        'Casa & Cozinha',
+                        'Beleza',
+                        'Calçados',
+                      ].includes(newCategory)
+                        ? [newCategory]
+                        : []),
+                    ].map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-400 font-bold mb-1">Estoque Inicial</label>
+                  <label className="block text-slate-400 font-bold mb-1">Estoque</label>
                   <input
                     type="number"
+                    min="0"
                     value={newStock}
                     onChange={(e) => setNewStock(e.target.value)}
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-emerald-500"
@@ -1280,7 +1509,18 @@ export const AdminPortalView: React.FC = () => {
                 />
               </div>
 
-              <div className="flex items-center gap-6 pt-1">
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">Descrição do Produto</label>
+                <textarea
+                  rows={3}
+                  placeholder="Detalhes técnicos, diferenciais e informações do item..."
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 sm:gap-6 pt-1">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1305,7 +1545,10 @@ export const AdminPortalView: React.FC = () => {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setShowAddProductModal(false)}
+                  onClick={() => {
+                    setShowAddProductModal(false);
+                    resetProductForm();
+                  }}
                   className="px-4 py-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
                 >
                   Cancelar
@@ -1314,7 +1557,7 @@ export const AdminPortalView: React.FC = () => {
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer transition-colors"
                 >
-                  Salvar e Publicar
+                  {editingProduct ? 'Salvar Alterações' : 'Salvar e Publicar'}
                 </button>
               </div>
             </form>
